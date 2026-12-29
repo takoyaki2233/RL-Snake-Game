@@ -56,7 +56,7 @@ finally:
 | `direction` | `(2,)` | 目前方向 `(dx, dy)`。 |
 | `steps_since_food` | `(1,)` | 連續未吃到食物的步數。 |
 
-棋盤尺寸和逾時上限可從 `env.unwrapped` 取得。DQN 可把 `SnakeGame` 傳給 Stable-Baselines3 的 `MultiInputPolicy`，也可在自己的訓練檔加一層 Gymnasium `ObservationWrapper` 選擇特徵。Q-Learning 可在自己的訓練檔將觀測轉成 tuple。
+棋盤尺寸和逾時上限可從 `env.unwrapped` 取得。DQN 在 `dqn.py` 使用 Gymnasium `ObservationWrapper` 編碼觀測。Q-Learning 在 `q-learn.py` 使用 `encode()` 將觀測轉成 Q 表的鍵，訓練和回放共用同一套編碼。
 
 ## 人工遊玩與驗證
 
@@ -88,7 +88,25 @@ python dqn.py
 
 訓練時，`dqn.py` 會在每局結束後立即印出分數。訓練完成後，一次寫入 `DQN_episodes.csv`，儲存 `DQN.zip`，並同時開啟 Tk 曲線圖與 Pygame 回放視窗。
 回放速度上限為每秒 15 幀，每局結束會自動開下一局。按 Esc 或關閉遊戲視窗即可結束回放。曲線圖可獨立關閉。
+重新觀看時，在專案資料夾執行 `python dqn.py play`，即可載入現有的 `DQN.zip` 開啟回放。
 訓練步數與超參數可在 `dqn.py` 上方調整 `TRAIN_STEPS` 和 `DQN_PARAMS`。
+
+## Q-Learning 訓練與回放
+
+```bash
+python q-learn.py train
+python q-learn.py play
+```
+
+每次訓練都從空 Q 表開始，預設使用種子 42 訓練 2,000,000 步。訓練正常結束後才覆寫目前資料夾的 `QL_episodes.csv` 和 `q_table.json`。訓練步數和種子可在 `q-learn.py` 上方調整。
+
+回放會讀取目前資料夾的 `q_table.json` 並開啟 Pygame 視窗。每局結束後自動開下一局，直到按 Esc 或關窗。回放期間關閉探索與學習。
+
+預設棋盤為 5×5，連續 50 步未吃到食物即逾時。每個狀態用七個 0 或 1 表示，依序記錄前、右、左是否有碰撞危險，以及食物是否在前、後、右、左。移動、吃食物、死亡、勝利的獎勵依序為 −0.01、10、−10、20。
+
+調參版的初始 Q 值為 5，學習率為 0.01，折扣因子為 0.99。探索率從 0.5 開始，每步減少 `1 / (EPSILON_DECAY_SCALE * TRAIN_STEPS)`，最低為 0.15。預設衰減係數為 0.4，訓練 200 萬步時，探索率在前 28 萬步後降至下限。
+
+## 訓練曲線與逐局分數
 
 `python plot.py` 讀取目前資料夾中已有的 `DQN_episodes.csv` 和 `QL_episodes.csv`，並開啟可縮放的 Tk 曲線圖視窗。兩份資料都存在時會畫在同一張圖上。也可傳入指定的 CSV 路徑。
 圖上顯示最近 100 局的移動平均。前 99 局用當時已完成的所有回合計算平均。
@@ -103,4 +121,4 @@ episode,training_steps,score
 ```
 
 每個完成的訓練回合寫一列。`episode` 從 1 開始，`training_steps` 是該局結束時的累計環境步數，`score` 取自 `info["score"]`，表示本局吃到的食物數。
-DQN 與未來的 Q-Learning 可各自調整超參數與訓練步數。圖上的橫軸是各自的累計訓練步數，縱軸是每局分數。
+DQN 與 Q-Learning 可各自調整超參數與訓練步數。圖上的橫軸是各自的累計訓練步數，縱軸是每局分數的移動平均。

@@ -132,6 +132,9 @@ def main():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:]:
-        raise SystemExit("Usage: python dqn.py")
-    main()
+    if sys.argv[1:] == ["play"]:
+        showcase(DQN.load(MODEL_PATH, device=DQN_PARAMS["device"]))
+    elif len(sys.argv) == 1:
+        main()
+    else:
+        raise SystemExit("Usage: python dqn.py [play]")
